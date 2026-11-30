@@ -157,7 +157,7 @@ class ProjectAnalyzer:
             "success": True,
             "project_id": project_id,
             "file_count": len(normalized),
-            "resource_usage": {"source_bytes": total_bytes, "lines": total_lines, "ast_nodes": total_nodes},
+            "resource_usage": {"source_bytes": total_bytes, "lines": total_lines, "ast_nodes": total_nodes},\n            "project_statistics": aggregate_statistics,
             "files": file_results,
             "imports": imports,
             "inter_module_calls": edges,
