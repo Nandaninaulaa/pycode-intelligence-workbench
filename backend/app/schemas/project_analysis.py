@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 class ProjectFileInput(BaseModel):
     path: str = Field(..., min_length=1, max_length=512)
-    code: str = Field(..., min_length=1)
+    code: str
 
 
 class ProjectAnalyzeRequest(BaseModel):
