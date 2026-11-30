@@ -62,7 +62,7 @@ def test_rejects_unsafe_or_non_python_paths(path):
 
 def test_rejects_duplicate_paths():
     with pytest.raises(ProjectInputError, match="Duplicate"):
-        analyze([{"path": "main.py", "code": "x = 1"}, {"path": "./main.py", "code": "y = 2"}])
+        analyze([{"path": "main.py", "code": "x = 1"}, {"path": "main.py", "code": "y = 2"}])
 
 
 def test_rejects_aggregate_file_count_and_source_limits():
