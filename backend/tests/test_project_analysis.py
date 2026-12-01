@@ -144,6 +144,6 @@ def test_rejects_aggregate_ast_node_limit():
 
 def test_dynamic_imports_are_reported_as_unresolved():
     result = analyze([
-        {"path": "main.py", "code": "import importlib\\nmod = importlib.import_module('plugin')\\nother = __import__('plugin')\\n"}
+        {"path": "main.py", "code": "import importlib\nmod = importlib.import_module('plugin')\nother = __import__('plugin')\n"}
     ])
     assert any(item["reason"] == "dynamic_import" for item in result["unresolved"])
