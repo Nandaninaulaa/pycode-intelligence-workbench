@@ -118,3 +118,15 @@ def test_returns_project_wide_statistics():
     ])
     assert result["project_statistics"]["file_count"] == 2
     assert result["project_statistics"]["function_count"] == 2
+
+def test_resolves_relative_import_from_package_initializer():
+    result = analyze([
+        {"path": "pkg/__init__.py", "code": "from .helpers import work as run\\ndef entry():\\n    return run()\\n"},
+        {"path": "pkg/helpers.py", "code": "def work():\\n    return 1\\n"},
+    ])
+    assert any(edge["target"] == "pkg.helpers.work" for edge in result["inter_module_calls"])
+
+
+def test_project_request_rejects_excessive_file_count_before_analysis():
+    with pytest.raises(ProjectInputError, match="between 1"):
+        analyze([{"path": f"module_{i}.py", "code": "x = 1"} for i in range(51)])
