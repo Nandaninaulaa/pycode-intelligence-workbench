@@ -130,3 +130,20 @@ def test_resolves_relative_import_from_package_initializer():
 def test_project_request_rejects_excessive_file_count_before_analysis():
     with pytest.raises(ProjectInputError, match="between 1"):
         analyze([{"path": f"module_{i}.py", "code": "x = 1"} for i in range(51)])
+
+def test_rejects_aggregate_ast_node_limit():
+    # Each file stays below SafeASTParser's per-file limit, while the project
+    # total exceeds the project-wide AST node ceiling.
+    files = [
+        {"path": f"pkg_{i}.py", "code": "values = [" + ",".join(["0"] * 9_000) + "]"}
+        for i in range(12)
+    ]
+    with pytest.raises(ProjectInputError, match="aggregate AST nodes"):
+        analyze(files)
+
+
+def test_dynamic_imports_are_reported_as_unresolved():
+    result = analyze([
+        {"path": "main.py", "code": "import importlib\\nmod = importlib.import_module('plugin')\\nother = __import__('plugin')\\n"}
+    ])
+    assert any(item["reason"] == "dynamic_import" for item in result["unresolved"])
