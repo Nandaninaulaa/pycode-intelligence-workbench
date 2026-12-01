@@ -125,7 +125,17 @@ class ProjectAnalyzer:
             module = _module_name(path)
             aliases: dict[str, tuple[str, str | None]] = {}
 
+            module_level_imports = {
+                id(statement) for statement in tree.body
+                if isinstance(statement, (ast.Import, ast.ImportFrom))
+            }
             for node in ast.walk(tree):
+                if isinstance(node, (ast.Import, ast.ImportFrom)) and id(node) not in module_level_imports:
+                    unresolved.append({
+                        "module": module, "line": node.lineno,
+                        "reason": "scoped_import_not_resolved",
+                    })
+                    continue
                 if isinstance(node, ast.Import):
                     for alias in node.names:
                         target = alias.name
