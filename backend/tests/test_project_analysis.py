@@ -92,6 +92,15 @@ def test_rejects_aggregate_line_limit():
         analyze([{"path": "large.py", "code": source}])
 
 
+def test_function_local_imports_are_not_promoted_to_module_scope():
+    result = analyze([
+        {"path": "pkg/main.py", "code": "def run():\n    from .helpers import work\n    return work()\n"},
+        {"path": "pkg/helpers.py", "code": "def work():\n    return 1\n"},
+    ])
+    assert result["inter_module_calls"] == []
+    assert any(item["reason"] == "scoped_import_not_resolved" for item in result["unresolved"])
+
+
 def test_submitted_modules_are_never_imported_or_executed(monkeypatch, tmp_path):
     marker = tmp_path / "executed"
     source = (
