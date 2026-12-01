@@ -34,9 +34,11 @@ def _module_name(path: str) -> str:
     return ".".join(parts)
 
 
-def _relative_module(current: str, level: int, imported: str | None) -> str | None:
-    package = current.split(".")[:-1]
-    if not package or level < 1 or level > len(package) + 1:
+def _relative_module(
+    current: str, level: int, imported: str | None, is_package: bool = False
+) -> str | None:
+    package = current.split(".") if is_package else current.split(".")[:-1]
+    if not package or level < 1 or level > len(package):
         return None
     prefix = package[:len(package) - level + 1]
     return ".".join(prefix + (imported.split(".") if imported else []))
@@ -93,7 +95,7 @@ class ProjectAnalyzer:
             if total_nodes > MAX_PROJECT_AST_NODES:
                 raise ProjectInputError(f"Project exceeds {MAX_PROJECT_AST_NODES} aggregate AST nodes.")
             trees[path] = tree
-            analysis = self.analyzer.analyze(tree)
+            analysis = ComplexityAnalyzer().analyze(tree)
             results.append({
                 "path": path,
                 "module": _module_name(path),
@@ -137,8 +139,13 @@ class ProjectAnalyzer:
                             bound = alias.asname or target.split(".")[0]
                             aliases[bound] = (local if alias.asname else target.split(".")[0], None)
                 elif isinstance(node, ast.ImportFrom):
-                    target = (_relative_module(module, node.level, node.module)
-                              if node.level else (node.module or ""))
+                    target = (
+                        _relative_module(
+                            module, node.level, node.module,
+                            is_package=PurePosixPath(path).name == "__init__.py",
+                        )
+                        if node.level else (node.module or "")
+                    )
                     local_target = target if target in modules else None
                     imports.append({
                         "source": module, "target": target or node.module or "",
