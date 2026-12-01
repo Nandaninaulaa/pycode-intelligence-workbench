@@ -121,8 +121,8 @@ def test_returns_project_wide_statistics():
 
 def test_resolves_relative_import_from_package_initializer():
     result = analyze([
-        {"path": "pkg/__init__.py", "code": "from .helpers import work as run\\ndef entry():\\n    return run()\\n"},
-        {"path": "pkg/helpers.py", "code": "def work():\\n    return 1\\n"},
+        {"path": "pkg/__init__.py", "code": "from .helpers import work as run\n\ndef entry():\n    return run()\n"},
+        {"path": "pkg/helpers.py", "code": "def work():\n    return 1\n"},
     ])
     assert any(edge["target"] == "pkg.helpers.work" for edge in result["inter_module_calls"])
 
