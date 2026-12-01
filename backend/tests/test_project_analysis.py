@@ -15,16 +15,24 @@ def test_resolves_relative_from_import_and_cross_module_call():
         {"path": "pkg/main.py", "code": "from .helpers import work as run\ndef entry(x):\n    return run(x)\n"},
         {"path": "pkg/helpers.py", "code": "def work(x):\n    return x + 1\n"},
     ])
-    assert {"source": "pkg.main", "target": "pkg.work", "line": 3} in result["inter_module_calls"]
+    assert {"source": "pkg.main", "target": "pkg.helpers.work", "line": 3} in result["inter_module_calls"]
     assert any(item["resolution"] == "internal" for item in result["imports"])
 
 
-def test_resolves_package_module_import():
+def test_resolves_package_module_import_and_attribute_call():
     result = analyze([
         {"path": "app/main.py", "code": "import app.helpers as helpers\ndef run(x):\n    return helpers.work(x)\n"},
         {"path": "app/helpers.py", "code": "def work(x):\n    return x\n"},
     ])
-    assert any(edge["target"] == "app.helpers.work" for edge in result["inter_module_calls"])
+    assert {"source": "app.main", "target": "app.helpers.work", "line": 3} in result["inter_module_calls"]
+
+
+def test_resolves_unaliased_dotted_module_import():
+    result = analyze([
+        {"path": "pkg/main.py", "code": "import pkg.helpers\ndef run(x):\n    return pkg.helpers.work(x)\n"},
+        {"path": "pkg/helpers.py", "code": "def work(x):\n    return x\n"},
+    ])
+    assert any(edge["target"] == "pkg.helpers.work" for edge in result["inter_module_calls"])
 
 
 def test_cycles_are_reported_as_static_edges_without_execution():
@@ -37,7 +45,7 @@ def test_cycles_are_reported_as_static_edges_without_execution():
     }
 
 
-def test_ambiguous_export_is_not_resolved():
+def test_ambiguous_and_missing_exports_remain_unresolved():
     result = analyze([
         {"path": "pkg/__init__.py", "code": ""},
         {"path": "pkg/client.py", "code": "def send():\n    return 1\n"},
@@ -45,7 +53,7 @@ def test_ambiguous_export_is_not_resolved():
         {"path": "main.py", "code": "from pkg import send\ndef run():\n    return send()\n"},
     ])
     assert result["inter_module_calls"] == []
-    assert any(item["reason"] == "unresolved_symbol" for item in result["unresolved"])
+    assert result["analysis_complete"] is False
 
 
 def test_missing_and_external_imports_remain_unresolved():
@@ -54,7 +62,10 @@ def test_missing_and_external_imports_remain_unresolved():
     assert all(item["resolution"] == "external_or_missing" for item in result["imports"])
 
 
-@pytest.mark.parametrize("path", ["../escape.py", "/absolute.py", "folder\\escape.py", "folder/a.txt", "C:/escape.py"])
+@pytest.mark.parametrize("path", [
+    "../escape.py", "/absolute.py", "folder\\escape.py", "folder/a.txt",
+    "C:/escape.py", "./main.py", "folder//main.py",
+])
 def test_rejects_unsafe_or_non_python_paths(path):
     with pytest.raises(ProjectInputError):
         analyze([{"path": path, "code": "x = 1"}])
@@ -62,7 +73,10 @@ def test_rejects_unsafe_or_non_python_paths(path):
 
 def test_rejects_duplicate_paths():
     with pytest.raises(ProjectInputError, match="Duplicate"):
-        analyze([{"path": "main.py", "code": "x = 1"}, {"path": "main.py", "code": "y = 2"}])
+        analyze([
+            {"path": "main.py", "code": "x = 1"},
+            {"path": "main.py", "code": "y = 2"},
+        ])
 
 
 def test_rejects_aggregate_file_count_and_source_limits():
@@ -72,9 +86,18 @@ def test_rejects_aggregate_file_count_and_source_limits():
         analyze([{"path": "large.py", "code": "x = '" + ("a" * 1_000_001) + "'"}])
 
 
+def test_rejects_aggregate_line_limit():
+    source = "\n".join("x = 1" for _ in range(15_001))
+    with pytest.raises(ProjectInputError, match="aggregate lines"):
+        analyze([{"path": "large.py", "code": source}])
+
+
 def test_submitted_modules_are_never_imported_or_executed(monkeypatch, tmp_path):
     marker = tmp_path / "executed"
-    source = f"from pathlib import Path\nPath({str(marker)!r}).write_text('executed')\n"
+    source = (
+        "from pathlib import Path\n"
+        f"Path({str(marker)!r}).write_text('executed')\n"
+    )
     original_import = builtins.__import__
 
     def guarded_import(name, *args, **kwargs):
@@ -86,3 +109,12 @@ def test_submitted_modules_are_never_imported_or_executed(monkeypatch, tmp_path)
     result = analyze([{"path": "submitted_project/__init__.py", "code": source}])
     assert result["success"] is True
     assert not marker.exists()
+
+
+def test_returns_project_wide_statistics():
+    result = analyze([
+        {"path": "one.py", "code": "def first():\n    for x in range(3):\n        pass\n"},
+        {"path": "two.py", "code": "def second():\n    return 1\n"},
+    ])
+    assert result["project_statistics"]["file_count"] == 2
+    assert result["project_statistics"]["function_count"] == 2
