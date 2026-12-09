@@ -1,6 +1,7 @@
 import {
   AnalyzeResponse,
   HistoryItem,
+  HistoryPage,
   HistoryDetail,
   HistoryComparisonResponse,
 } from "@/types/analysis";
@@ -30,6 +31,18 @@ export async function analyzeCode(code: string, title?: string): Promise<Analyze
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({ detail: "Network request failed" }));
     throw new Error(errorData.detail || `Server error: ${response.status}`);
+  }
+  return response.json();
+}
+
+export async function getHistoryPage(limit = 20, cursor?: string | null): Promise<HistoryPage> {
+  const params = new URLSearchParams({ paginated: "true", limit: String(limit) });
+  if (cursor) params.set("cursor", cursor);
+  const auth = await authHeaders();
+  const response = await fetch(`${API_BASE}/history?${params.toString()}`, { method: "GET", headers: auth });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({ detail: "Failed to load history" }));
+    throw new Error(errorData.detail || `Failed to load history: ${response.status}`);
   }
   return response.json();
 }

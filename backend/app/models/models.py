@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import uuid
-from sqlalchemy import Column, String, Text, ForeignKey, JSON, UniqueConstraint
+from sqlalchemy import Column, String, Text, ForeignKey, JSON, Index, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.db.database import Base
 from app.db.types import UTCTimestamp
@@ -55,6 +55,7 @@ class CodeSubmission(Base):
 
 class AnalysisResult(Base):
     __tablename__ = "analysis_results"
+    __table_args__ = (Index("ix_analysis_results_created_at_id", "created_at", "id"),)
     id = Column(String(36), primary_key=True, default=generate_uuid)
     submission_id = Column(String(36), ForeignKey("code_submissions.id", ondelete="CASCADE"), nullable=True, index=True)
     time_complexity = Column(String(64), nullable=False)
