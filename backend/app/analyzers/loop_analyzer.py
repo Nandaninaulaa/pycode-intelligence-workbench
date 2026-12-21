@@ -870,12 +870,22 @@ class LoopAnalyzer:
         if variable is None:
             return False
 
+        def proves_factor(operator: ast.operator, factor: ast.AST) -> bool:
+            # Only literal integer factors prove progress here. In particular,
+            # bool, zero, one and runtime-dependent factors are not evidence.
+            if not isinstance(factor, ast.Constant) or type(factor.value) is not int:
+                return False
+            if isinstance(operator, (ast.LShift, ast.RShift)):
+                return factor.value >= 1
+            return factor.value > 1
+
         def is_update(statement: ast.stmt) -> bool:
             if (
                 isinstance(statement, ast.AugAssign)
                 and isinstance(statement.target, ast.Name)
                 and statement.target.id == variable
                 and isinstance(statement.op, operators)
+                and proves_factor(statement.op, statement.value)
             ):
                 return True
             if isinstance(statement, ast.Assign) and len(statement.targets) == 1:
@@ -888,6 +898,7 @@ class LoopAnalyzer:
                     and isinstance(value.left, ast.Name)
                     and value.left.id == variable
                     and isinstance(value.op, operators)
+                    and proves_factor(value.op, value.right)
                 )
             return False
 
