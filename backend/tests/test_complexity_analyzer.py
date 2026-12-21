@@ -945,3 +945,28 @@ def test_preparse_nesting_ignores_fstring_format_spec_brackets(parser):
     assert tree is None
     assert err is not None
     assert "bracket nesting depth" in err.message.lower()
+
+@pytest.mark.parametrize("operator,condition,initial", [
+    ("//", "i > 1", "n"),
+    ("*", "i < n", "1"),
+])
+@pytest.mark.parametrize("factor,expected", [
+    ("2", "O(log n)"),
+    ("1", "Unknown"),
+    ("0", "Unknown"),
+    ("factor", "Unknown"),
+])
+@pytest.mark.parametrize("augmented", [True, False])
+def test_while_logarithmic_progress_requires_proven_factor(
+    analyzer, parser, operator, condition, initial, factor, expected, augmented
+):
+    update = f"i {operator}= {factor}" if augmented else f"i = i {operator} {factor}"
+    code = f"def process(n, factor):\n    i = {initial}\n    while {condition}:\n        {update}\n"
+    tree, err = parser.parse_code(code)
+    assert err is None
+    result = analyzer.analyze(tree)
+    assert result.loops[0]["complexity_class"] == expected
+    if expected == "Unknown":
+        assert result.time_complexity.startswith("Unknown")
+        assert result.analysis_status == "PARTIAL"
+        assert result.limitations
